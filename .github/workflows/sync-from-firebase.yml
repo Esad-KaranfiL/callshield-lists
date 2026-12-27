@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 jobs:
   sync:
@@ -24,9 +25,19 @@ jobs:
         run: pip install --quiet firebase-admin
 
       - name: Sync lists from Firestore
+        id: sync
         env:
           FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
         run: python scripts/sync_from_firebase.py
+
+      - name: Open quota warning issue (sends email notification via GitHub)
+        if: steps.sync.outputs.quota_alert == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh issue create \
+            --title "⚠️ CallShield Firebase Kota Uyarısı (%${{ steps.sync.outputs.quota_pct }})" \
+            --body "Son 24 saatte **${{ steps.sync.outputs.reports_24h }}** spam raporu alındı (Spark günlük ücretsiz limitinin %${{ steps.sync.outputs.quota_pct }}'i). Yönetim panelinden kontrol edin: https://callshield-esad-2026.web.app"
 
       - name: Commit and push if changed
         run: |

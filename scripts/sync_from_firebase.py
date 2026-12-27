@@ -43,7 +43,9 @@ def main():
         if len(code) == 2 and code.isalpha():
             country_codes.add(code)
 
-    index_summary = {"updatedAt": now_iso, "countries": {}}
+    index_summary = {"updatedAt": now_iso, "countries": {}, "reportsLast24h": 0, "quotaAlert": False}
+    cutoff_ms = now_ms - (24 * 60 * 60 * 1000)
+    total_reports_24h = 0
 
     for cc in sorted(country_codes):
         spam_map = {}
@@ -114,15 +116,35 @@ def main():
         out_file = LISTS_DIR / f"{cc}.json"
         out_file.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
+        # 4. Count reports created in the last 24h for Spark write-quota monitoring
+        for rdoc in country_ref.collection("reports").stream():
+            rdata = rdoc.to_dict() or {}
+            rts = rdata.get("createdAt")
+            if hasattr(rts, "timestamp") and int(rts.timestamp() * 1000) >= cutoff_ms:
+                total_reports_24h += 1
+
         index_summary["countries"][cc] = {
             "spamCount": len(spam_list),
             "prefixCount": len(prefix_list),
         }
         print(f"[{cc}] wrote {len(spam_list)} spam numbers & {len(prefix_list)} prefix blocks")
 
+    quota_pct = round((total_reports_24h / 10000.0) * 100, 1)
+    quota_alert = total_reports_24h >= 7000
+    index_summary["reportsLast24h"] = total_reports_24h
+    index_summary["quotaPercent"] = quota_pct
+    index_summary["quotaAlert"] = quota_alert
+
     (LISTS_DIR / "index.json").write_text(
         json.dumps(index_summary, ensure_ascii=False, indent=2), encoding="utf-8"
     )
+
+    if quota_alert:
+        print(f"QUOTA_ALERT=true (reportsLast24h={total_reports_24h}, percent={quota_pct}%)")
+        github_output = os.environ.get("GITHUB_OUTPUT")
+        if github_output:
+            with open(github_output, "a", encoding="utf-8") as f:
+                f.write(f"quota_alert=true\nreports_24h={total_reports_24h}\nquota_pct={quota_pct}\n")
 
 
 if __name__ == "__main__":
