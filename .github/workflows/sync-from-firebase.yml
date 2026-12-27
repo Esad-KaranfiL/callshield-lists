@@ -1,0 +1,41 @@
+name: Sync Spam & Prefix Lists from Firebase
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install firebase-admin
+        run: pip install --quiet firebase-admin
+
+      - name: Sync lists from Firestore
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+        run: python scripts/sync_from_firebase.py
+
+      - name: Commit and push if changed
+        run: |
+          git config user.name "CallShield Bot"
+          git config user.email "bot@callshield.app"
+          git add lists/
+          if git diff --cached --quiet; then
+            echo "No changes to publish."
+          else
+            git commit -m "Auto-sync community spam and prefix lists"
+            git push
+          fi
