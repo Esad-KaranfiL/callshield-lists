@@ -1,12 +1,12 @@
 {
-  "updatedAt": "2027-01-02T05:36:54.762542+00:00",
+  "updatedAt": "2027-01-02T13:20:45.320546+00:00",
   "countries": {
     "TR": {
       "spamCount": 216,
       "prefixCount": 56
     }
   },
-  "reportsLast24h": 0,
+  "reportsLast24h": 1,
   "quotaAlert": false,
   "quotaPercent": 0.0
 }
